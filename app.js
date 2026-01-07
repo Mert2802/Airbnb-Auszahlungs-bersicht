@@ -35,7 +35,7 @@ const defaultColumns = [
     label: "SP1 Bruttoeink\u00fcnfte",
     groupLabel: "SP1",
     type: "number",
-    formula: "brutto",
+    formula: "brutto + adjustment_service",
     enabled: true
   },
   {
@@ -75,7 +75,7 @@ const defaultColumns = [
     label: "SP6 Auszahlung n. Abz\u00fcgen SP 1 - SP3 - SP5",
     groupLabel: "SP6",
     type: "number",
-    formula: "sp1 + sp3 + sp5",
+    formula: "payout",
     enabled: true
   },
   {
@@ -240,13 +240,20 @@ function sanitizeColumns(columns) {
       }
       const base = defaultsByKey.get(column.key);
       if (base) {
-        result.push({
+        const merged = {
           ...base,
           ...column,
           key: base.key,
           type: base.type,
           groupLabel: column.groupLabel || base.groupLabel || ""
-        });
+        };
+        if (merged.key === "sp1" && merged.formula === "brutto") {
+          merged.formula = "brutto + adjustment_service";
+        }
+        if (merged.key === "sp6" && merged.formula === "sp1 + sp3 + sp5") {
+          merged.formula = "payout";
+        }
+        result.push(merged);
       } else {
         result.push({ ...column, groupLabel: column.groupLabel || "" });
       }
@@ -395,6 +402,7 @@ function standardizeRows(rows, headers) {
     typ: "Typ",
     inserat: "Inserat",
     bruttoeinkuenfte: "Bruttoeink\u00fcnfte",
+    betrag: "Betrag",
     reinigungsgebuehr: "Reinigungsgeb\u00fchr",
     servicegebuehr: "Servicegeb\u00fchr"
   };
@@ -408,6 +416,7 @@ function standardizeRows(rows, headers) {
     Typ: row[normalizedMap.typ] || "",
     Inserat: row[normalizedMap.inserat] || "",
     "Bruttoeink\u00fcnfte": row[normalizedMap.bruttoeinkuenfte] || "",
+    Betrag: row[normalizedMap.betrag] || "",
     "Reinigungsgeb\u00fchr": row[normalizedMap.reinigungsgebuehr] || "",
     "Servicegeb\u00fchr": row[normalizedMap.servicegebuehr] || ""
   }));
@@ -469,18 +478,34 @@ function buildOutput(rows, rules, streets, columns) {
         bruttos: 0,
         reinigung: 0,
         anpassungen: 0,
-        servicePositiv: 0
+        servicePositiv: 0,
+        adjustmentService: 0,
+        payout: 0
       });
     }
 
     const entry = groups.get(id);
     const brutto = parseCurrency(row["Bruttoeink\u00fcnfte"]);
+    const betrag = parseCurrency(row["Betrag"]);
     const reinigung = parseCurrency(row["Reinigungsgeb\u00fchr"]);
     const service = parseCurrency(row["Servicegeb\u00fchr"]);
 
+    if (typ !== "Payout") {
+      entry.payout += betrag;
+    }
+
     if (typ === "Mediations-Anpassung") {
       entry.anpassungen += brutto;
-    } else {
+      return;
+    }
+
+    if (typ === "Anpassung") {
+      entry.anpassungen += betrag;
+      entry.adjustmentService += service;
+      return;
+    }
+
+    if (typ === "Durchlaufposten gesamt" || typ === "Buchung") {
       entry.bruttos += brutto;
       entry.reinigung += reinigung;
       entry.servicePositiv += service;
@@ -500,7 +525,9 @@ function buildOutput(rows, rules, streets, columns) {
       brutto: entry.bruttos,
       reinigung: entry.reinigung,
       anpassungen: entry.anpassungen,
-      service: entry.servicePositiv
+      service: entry.servicePositiv,
+      adjustment_service: entry.adjustmentService,
+      payout: entry.payout
     };
 
     const row = {};
