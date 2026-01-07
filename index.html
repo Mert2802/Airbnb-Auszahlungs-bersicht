@@ -1,4 +1,4 @@
-﻿<!doctype html>
+<!doctype html>
 <html lang="de">
   <head>
     <meta charset="utf-8">
@@ -9,48 +9,58 @@
   <body>
     <main class="wrap">
       <header class="hero">
-        <div>
+        <div class="hero-text">
           <p class="eyebrow">Airbnb to XLS</p>
           <h1>CSV filtern, zuordnen, als Excel exportieren</h1>
           <p class="sub">
-            CSV hochladen, Mapping-Regeln anpassen und eine abgespeckte Tabelle
+            CSV hochladen, Regeln pflegen und eine abgespeckte Tabelle
             mit Beherbergungs-ID und Strasse erzeugen.
           </p>
         </div>
+        <div class="hero-actions">
+          <button id="openMappingBtn" class="primary">Regeln &amp; Spalten bearbeiten</button>
+          <button id="resetMappingBtn" class="ghost">Zuruecksetzen</button>
+        </div>
       </header>
 
-      <section class="panel">
-        <div class="field">
-          <label for="csvFile">CSV-Datei</label>
-          <input id="csvFile" type="file" accept=".csv,text/csv" />
+      <section class="panel split">
+        <div class="upload-card">
+          <p class="section-title">CSV-Datei</p>
+          <div id="dropZone" class="dropzone" tabindex="0">
+            <input id="csvFile" type="file" accept=".csv,text/csv" class="visually-hidden" />
+            <div class="dropzone-inner">
+              <p class="drop-title">Datei hier ablegen</p>
+              <p class="drop-sub">oder klicken zum Auswaehlen</p>
+              <button id="pickFileBtn" type="button" class="ghost">Datei waehlen</button>
+              <p id="fileName" class="file-name">Keine Datei ausgewaehlt</p>
+            </div>
+          </div>
+          <div class="progress-row">
+            <div class="progress-track">
+              <div id="progressBar" class="progress-bar"></div>
+            </div>
+            <span id="progressText">0%</span>
+          </div>
           <p class="hint">Die Datei bleibt lokal im Browser.</p>
         </div>
 
-        <div class="mapping-card">
-          <div>
-            <h2>Mapping-Regeln</h2>
-            <p class="subtle">
-              Erstelle Regeln ohne Code: Wenn der Inserat-Name den Text enthaelt,
-              wird die Beherbergungs-ID und Strasse zugeordnet.
-            </p>
-          </div>
+        <div class="action-card">
+          <h2>Auswertung</h2>
+          <p class="subtle">
+            Vorschau erzeugen, Ergebnis pruefen und direkt als echte Excel-Datei
+            herunterladen.
+          </p>
           <div class="actions">
-            <button id="openMappingBtn" class="primary">Mapping bearbeiten</button>
-            <button id="resetMappingBtn">Mapping zuruecksetzen</button>
+            <button id="previewBtn">Vorschau erzeugen</button>
+            <button id="downloadBtn" class="primary" disabled>Excel (.xlsx) herunterladen</button>
           </div>
+          <div id="status" class="status"></div>
         </div>
-
-        <div class="actions">
-          <button id="previewBtn">Vorschau erzeugen</button>
-          <button id="downloadBtn" class="primary" disabled>Excel (.xlsx) herunterladen</button>
-        </div>
-
-        <div id="status" class="status"></div>
       </section>
 
       <section class="panel">
         <div class="table-wrap">
-          <table id="previewTable">
+          <table id="previewTable" class="table-editable">
             <thead></thead>
             <tbody></tbody>
           </table>
@@ -62,17 +72,32 @@
       <div class="overlay-card" role="dialog" aria-modal="true">
         <div class="overlay-header">
           <div>
-            <p class="eyebrow">Mapping</p>
-            <h2>Regeln bearbeiten</h2>
+            <p class="eyebrow">Konfiguration</p>
+            <h2>Regeln, Strassen, Spalten</h2>
             <p class="subtle">
-              Erste passende Regel gewinnt. Du kannst Zeilen neu anordnen, indem du sie
-              loeschst und wieder hinzufuegst.
+              Reihenfolge per Drag &amp; Drop aendern. Erste passende Regel gewinnt.
             </p>
           </div>
           <button id="closeOverlayBtn" class="icon-button" aria-label="Schliessen">x</button>
         </div>
 
         <div class="overlay-body">
+          <section>
+            <h3>Seitentitel</h3>
+            <p class="hint">Zwei Titelzeilen oben, zentriert und fett.</p>
+            <div class="list">
+              <div class="list-row header-config">
+                <span class="drag-handle" aria-hidden="true"></span>
+                <input id="titleLine1" type="text" placeholder="Titelzeile 1" />
+                <input id="titleLine2" type="text" placeholder="Titelzeile 2" />
+                <span class="toggle">
+                  <input id="groupRowToggle" type="checkbox" />
+                  <span>SP-Zeile anzeigen</span>
+                </span>
+              </div>
+            </div>
+          </section>
+
           <section>
             <h3>Inserat -> ID</h3>
             <p class="hint">Text aus dem Inserat, der enthalten sein muss.</p>
@@ -85,6 +110,18 @@
             <p class="hint">Beherbergungs-ID mit Strasse verknuepfen.</p>
             <div id="streetList" class="list"></div>
             <button id="addStreetBtn">Strasse hinzufuegen</button>
+          </section>
+
+          <section>
+            <h3>Spalten &amp; Formeln</h3>
+            <p class="hint">
+              Spaltennamen oder Berechnungen aendern. Verfuegbare Variablen:
+              <code>brutto</code>, <code>reinigung</code>, <code>anpassungen</code>,
+              <code>service</code>, <code>sp1</code>...<code>sp7</code>. Keys duerfen nur
+              Buchstaben, Zahlen und _ enthalten.
+            </p>
+            <div id="columnList" class="list"></div>
+            <button id="addColumnBtn">Spalte hinzufuegen</button>
           </section>
         </div>
 

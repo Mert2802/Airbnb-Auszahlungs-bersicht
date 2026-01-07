@@ -1,44 +1,128 @@
-const defaultMappingRules = [
-  { match: "PrimeTime Suite für 8+Küche/WIFI", id: "00632" },
-  { match: "PrimeTime: Suite für 2 + Küche", id: "00632" },
-  { match: "PrimeTimeSuite:Küche+WiFi+Modern", id: "00632" },
-  { match: "PrimeTimeSute:Küche+WiFi+modern", id: "00632" },
-  { match: "PrimeTimeSuites | Nähe Messe&Hbf", id: "00631" },
-  { match: "NewYork Suite für 4+Küche/WIFI", id: "00633" },
-  { match: "Paris Suite für 4+Küche/WIFI", id: "00633" },
-  { match: "London Suite für 4+Küche/WIFI", id: "00633" },
+﻿const defaultMappingRules = [
+  { match: "PrimeTime Suite f\u00fcr 8+K\u00fcche/WIFI", id: "00632" },
+  { match: "PrimeTime: Suite f\u00fcr 2 + K\u00fcche", id: "00632" },
+  { match: "PrimeTimeSuite:K\u00fcche+WiFi+Modern", id: "00632" },
+  { match: "PrimeTimeSute:K\u00fcche+WiFi+modern", id: "00632" },
+  { match: "PrimeTimeSuites | N\u00e4he Messe&Hbf", id: "00631" },
+  { match: "NewYork Suite f\u00fcr 4+K\u00fcche/WIFI", id: "00633" },
+  { match: "Paris Suite f\u00fcr 4+K\u00fcche/WIFI", id: "00633" },
+  { match: "London Suite f\u00fcr 4+K\u00fcche/WIFI", id: "00633" },
   { match: "Prime Art Gallery Apartment | Zentrale Lage Essen", id: "00634" },
-  { match: "PrimeTime Suite für 4+Küche/WIFI/Parkplatz", id: "00635" },
-  { match: "Modern & zentral | Nähe Messe | Küche + WLAN", id: "00636" }
+  { match: "PrimeTime Suite f\u00fcr 4+K\u00fcche/WIFI/Parkplatz", id: "00635" },
+  { match: "Modern & zentral | N\u00e4he Messe | K\u00fcche + WLAN", id: "00636" }
 ];
 
 const defaultStreetMap = {
   "00631": "Opernplatz 15",
-  "00632": "Mülheimer Str. 15",
+  "00632": "M\u00fclheimer Str. 15",
   "00633": "Haskenstr. 44",
-  "00634": "Mülheimer Str. 17",
+  "00634": "M\u00fclheimer Str. 17",
   "00635": "Heibauerfeld 13",
-  "00636": "Osnabrücker Str. 5"
+  "00636": "Osnabr\u00fccker Str. 5"
+};
+
+const defaultColumns = [
+  {
+    key: "id",
+    label: "Beherbergungsidentifikationsnummer",
+    groupLabel: "",
+    type: "text",
+    enabled: true
+  },
+  { key: "street", label: "Strasse", groupLabel: "", type: "text", enabled: true },
+  {
+    key: "sp1",
+    label: "SP1 Bruttoeink\u00fcnfte",
+    groupLabel: "SP1",
+    type: "number",
+    formula: "brutto",
+    enabled: true
+  },
+  {
+    key: "sp2",
+    label: "SP2 Reinigungskosten",
+    groupLabel: "SP2",
+    type: "number",
+    formula: "reinigung",
+    enabled: true
+  },
+  {
+    key: "sp3",
+    label: "SP3 Anpassungen",
+    groupLabel: "SP3",
+    type: "number",
+    formula: "anpassungen",
+    enabled: true
+  },
+  {
+    key: "sp4",
+    label: "SP4 Zwischensumme (BmGI Beherbergungssteuer)",
+    groupLabel: "SP4",
+    type: "number",
+    formula: "sp1 - sp2 + sp3",
+    enabled: true
+  },
+  {
+    key: "sp5",
+    label: "SP5 Servicegeb\u00fchren",
+    groupLabel: "SP5",
+    type: "number",
+    formula: "-service",
+    enabled: true
+  },
+  {
+    key: "sp6",
+    label: "SP6 Auszahlung n. Abz\u00fcgen SP 1 - SP3 - SP5",
+    groupLabel: "SP6",
+    type: "number",
+    formula: "sp1 + sp3 + sp5",
+    enabled: true
+  },
+  {
+    key: "sp7",
+    label: "SP7 Beherbergungssteuer 5% von SP4",
+    groupLabel: "SP7",
+    type: "number",
+    formula: "sp4 * 0.05",
+    enabled: true
+  }
+];
+
+const defaultHeaderConfig = {
+  titleLine1: "Airbnb Auszahlungsuebersicht",
+  titleLine2: "Dezember 2025",
+  showGroupRow: true
 };
 
 const STORAGE_KEYS = {
   rules: "airbnbMappingRules",
-  streets: "airbnbStreetMap"
+  streets: "airbnbStreetMap",
+  columns: "airbnbColumns",
+  header: "airbnbHeaderConfig"
 };
 
 const state = {
   rows: [],
-  output: [],
+  output: { columns: [], rows: [] },
   mappings: {
     rules: [],
     streets: {}
-  }
+  },
+  columns: [],
+  header: { ...defaultHeaderConfig }
 };
 
 const csvInput = document.getElementById("csvFile");
+const dropZone = document.getElementById("dropZone");
+const pickFileBtn = document.getElementById("pickFileBtn");
+const fileNameEl = document.getElementById("fileName");
+const progressBar = document.getElementById("progressBar");
+const progressText = document.getElementById("progressText");
+
 const previewBtn = document.getElementById("previewBtn");
 const downloadBtn = document.getElementById("downloadBtn");
 const statusEl = document.getElementById("status");
+const previewTable = document.getElementById("previewTable");
 const tableHead = document.querySelector("#previewTable thead");
 const tableBody = document.querySelector("#previewTable tbody");
 
@@ -50,17 +134,49 @@ const cancelMappingBtn = document.getElementById("cancelMappingBtn");
 const saveMappingBtn = document.getElementById("saveMappingBtn");
 const addRuleBtn = document.getElementById("addRuleBtn");
 const addStreetBtn = document.getElementById("addStreetBtn");
+const addColumnBtn = document.getElementById("addColumnBtn");
+const titleLine1Input = document.getElementById("titleLine1");
+const titleLine2Input = document.getElementById("titleLine2");
+const groupRowToggle = document.getElementById("groupRowToggle");
 const ruleList = document.getElementById("ruleList");
 const streetList = document.getElementById("streetList");
+const columnList = document.getElementById("columnList");
 
 function setStatus(message, tone = "") {
   statusEl.textContent = message;
   statusEl.dataset.tone = tone;
 }
 
+function setProgress(percent) {
+  const safe = Math.max(0, Math.min(100, percent));
+  progressBar.style.width = `${safe}%`;
+  progressText.textContent = `${safe}%`;
+}
+
+function updateFileName(file) {
+  if (!file) {
+    fileNameEl.textContent = "Keine Datei ausgewaehlt";
+    return;
+  }
+  fileNameEl.textContent = `${file.name} (${Math.round(file.size / 1024)} KB)`;
+}
+
+function setFile(file) {
+  if (!file) {
+    return;
+  }
+  const dataTransfer = new DataTransfer();
+  dataTransfer.items.add(file);
+  csvInput.files = dataTransfer.files;
+  updateFileName(file);
+  setProgress(0);
+}
+
 function loadStoredMappings() {
   let rules = defaultMappingRules;
   let streets = defaultStreetMap;
+  let columns = defaultColumns;
+  let header = defaultHeaderConfig;
 
   try {
     const storedRules = JSON.parse(localStorage.getItem(STORAGE_KEYS.rules));
@@ -80,15 +196,69 @@ function loadStoredMappings() {
     streets = defaultStreetMap;
   }
 
+  try {
+    const storedColumns = JSON.parse(localStorage.getItem(STORAGE_KEYS.columns));
+    if (Array.isArray(storedColumns) && storedColumns.length) {
+      columns = storedColumns;
+    }
+  } catch (error) {
+    columns = defaultColumns;
+  }
+
+  try {
+    const storedHeader = JSON.parse(localStorage.getItem(STORAGE_KEYS.header));
+    if (storedHeader && typeof storedHeader === "object") {
+      header = { ...defaultHeaderConfig, ...storedHeader };
+    }
+  } catch (error) {
+    header = defaultHeaderConfig;
+  }
+
   state.mappings = {
     rules: rules.map((rule) => ({ match: rule.match || "", id: rule.id || "" })),
     streets: { ...streets }
   };
+  state.columns = sanitizeColumns(columns);
+  state.header = { ...defaultHeaderConfig, ...header };
 }
 
 function saveStoredMappings() {
   localStorage.setItem(STORAGE_KEYS.rules, JSON.stringify(state.mappings.rules));
   localStorage.setItem(STORAGE_KEYS.streets, JSON.stringify(state.mappings.streets));
+  localStorage.setItem(STORAGE_KEYS.columns, JSON.stringify(state.columns));
+  localStorage.setItem(STORAGE_KEYS.header, JSON.stringify(state.header));
+}
+
+function sanitizeColumns(columns) {
+  const defaultsByKey = new Map(defaultColumns.map((column) => [column.key, column]));
+  const result = [];
+
+  if (Array.isArray(columns)) {
+    columns.forEach((column) => {
+      if (!column || !column.key) {
+        return;
+      }
+      const base = defaultsByKey.get(column.key);
+      if (base) {
+        result.push({
+          ...base,
+          ...column,
+          key: base.key,
+          type: base.type,
+          groupLabel: column.groupLabel || base.groupLabel || ""
+        });
+      } else {
+        result.push({ ...column, groupLabel: column.groupLabel || "" });
+      }
+      defaultsByKey.delete(column.key);
+    });
+  }
+
+  defaultsByKey.forEach((value) => {
+    result.push({ ...value });
+  });
+
+  return result;
 }
 
 function parseCsv(text) {
@@ -134,7 +304,7 @@ function parseCsv(text) {
   }
 
   if (!rows.length) {
-    return [];
+    return { headers: [], rows: [] };
   }
 
   const headers = rows[0].map((header) => header.trim());
@@ -208,10 +378,10 @@ function detectDelimiter(text) {
 function normalizeHeader(header) {
   return String(header || "")
     .toLowerCase()
-    .replace(/ä/g, "ae")
-    .replace(/ö/g, "oe")
-    .replace(/ü/g, "ue")
-    .replace(/ß/g, "ss")
+    .replace(/\u00e4/g, "ae")
+    .replace(/\u00f6/g, "oe")
+    .replace(/\u00fc/g, "ue")
+    .replace(/\u00df/g, "ss")
     .replace(/[^a-z0-9]/g, "");
 }
 
@@ -224,9 +394,9 @@ function standardizeRows(rows, headers) {
   const expected = {
     typ: "Typ",
     inserat: "Inserat",
-    bruttoeinkuenfte: "Bruttoeinkünfte",
-    reinigungsgebuehr: "Reinigungsgebühr",
-    servicegebuehr: "Servicegebühr"
+    bruttoeinkuenfte: "Bruttoeink\u00fcnfte",
+    reinigungsgebuehr: "Reinigungsgeb\u00fchr",
+    servicegebuehr: "Servicegeb\u00fchr"
   };
 
   const missing = Object.keys(expected).filter((key) => !normalizedMap[key]);
@@ -235,11 +405,11 @@ function standardizeRows(rows, headers) {
   }
 
   return rows.map((row) => ({
-    "Typ": row[normalizedMap.typ] || "",
-    "Inserat": row[normalizedMap.inserat] || "",
-    "Bruttoeinkünfte": row[normalizedMap.bruttoeinkuenfte] || "",
-    "Reinigungsgebühr": row[normalizedMap.reinigungsgebuehr] || "",
-    "Servicegebühr": row[normalizedMap.servicegebuehr] || ""
+    Typ: row[normalizedMap.typ] || "",
+    Inserat: row[normalizedMap.inserat] || "",
+    "Bruttoeink\u00fcnfte": row[normalizedMap.bruttoeinkuenfte] || "",
+    "Reinigungsgeb\u00fchr": row[normalizedMap.reinigungsgebuehr] || "",
+    "Servicegeb\u00fchr": row[normalizedMap.servicegebuehr] || ""
   }));
 }
 
@@ -257,16 +427,40 @@ function findId(inserat, rules) {
   return "ID-BITTE_ANPASSEN";
 }
 
-function buildOutput(rows, rules, streets) {
+function evaluateFormula(formula, context) {
+  if (!formula) {
+    return 0;
+  }
+  const normalized = String(formula).replace(/,/g, ".").trim();
+  if (!/^[0-9+\-*/().\sA-Za-z_]+$/.test(normalized)) {
+    throw new Error(`Ungueltige Formel: ${formula}`);
+  }
+
+  const identifiers = normalized.match(/[A-Za-z_][A-Za-z0-9_]*/g) || [];
+  let expression = normalized;
+
+  identifiers.forEach((identifier) => {
+    if (!(identifier in context)) {
+      throw new Error(`Unbekannte Variable: ${identifier}`);
+    }
+    const value = Number(context[identifier] || 0);
+    expression = expression.replace(new RegExp(`\\b${identifier}\\b`, "g"), `${value}`);
+  });
+
+  const result = Function(`"use strict";return (${expression});`)();
+  return Number.isFinite(result) ? result : 0;
+}
+
+function buildOutput(rows, rules, streets, columns) {
   const groups = new Map();
 
   rows.forEach((row) => {
-    const typ = String(row["Typ"] || "").trim();
+    const typ = String(row.Typ || "").trim();
     if (!typ || typ === "Payout") {
       return;
     }
 
-    const inserat = row["Inserat"] || "";
+    const inserat = row.Inserat || "";
     const id = findId(inserat, rules);
 
     if (!groups.has(id)) {
@@ -280,9 +474,9 @@ function buildOutput(rows, rules, streets) {
     }
 
     const entry = groups.get(id);
-    const brutto = parseCurrency(row["Bruttoeinkünfte"]);
-    const reinigung = parseCurrency(row["Reinigungsgebühr"]);
-    const service = parseCurrency(row["Servicegebühr"]);
+    const brutto = parseCurrency(row["Bruttoeink\u00fcnfte"]);
+    const reinigung = parseCurrency(row["Reinigungsgeb\u00fchr"]);
+    const service = parseCurrency(row["Servicegeb\u00fchr"]);
 
     if (typ === "Mediations-Anpassung") {
       entry.anpassungen += brutto;
@@ -293,57 +487,59 @@ function buildOutput(rows, rules, streets) {
     }
   });
 
-  const output = [];
-  const totals = {
-    brutto: 0,
-    reinigung: 0,
-    anpassungen: 0,
-    zwischensumme: 0,
-    service: 0,
-    auszahlung: 0,
-    steuer: 0
-  };
+  const activeColumns = columns.filter((column) => column.enabled !== false);
+  const totals = {};
+  activeColumns.forEach((column) => {
+    totals[column.key] = 0;
+  });
+
+  const outputRows = [];
 
   groups.forEach((entry) => {
-    const zwischensumme = entry.bruttos - entry.reinigung + entry.anpassungen;
-    const sp5 = -entry.servicePositiv;
-    const sp6 = entry.bruttos + entry.anpassungen + sp5;
-    const sp7 = zwischensumme * 0.05;
+    const context = {
+      brutto: entry.bruttos,
+      reinigung: entry.reinigung,
+      anpassungen: entry.anpassungen,
+      service: entry.servicePositiv
+    };
 
-    totals.brutto += entry.bruttos;
-    totals.reinigung += entry.reinigung;
-    totals.anpassungen += entry.anpassungen;
-    totals.zwischensumme += zwischensumme;
-    totals.service += sp5;
-    totals.auszahlung += sp6;
-    totals.steuer += sp7;
+    const row = {};
 
-    output.push({
-      "Beherbergungsidentifikationsnummer": entry.id,
-      "Strasse": streets[entry.id] || "",
-      "SP1 Bruttoeinkünfte": entry.bruttos,
-      "SP2 Reinigungskosten": entry.reinigung,
-      "SP3 Anpassungen": entry.anpassungen,
-      "SP4 Zwischensumme (BmGI Beherbergungssteuer)": zwischensumme,
-      "SP5 Servicegebühren": sp5,
-      "SP6 Auszahlung n. Abzügen SP 1 - SP3- SP5": sp6,
-      "SP7 Beherbergungssteuer 5% von SP4": sp7
+    activeColumns.forEach((column) => {
+      let value = "";
+      if (column.key === "id") {
+        value = entry.id;
+      } else if (column.key === "street") {
+        value = streets[entry.id] || "";
+      } else if (column.type === "number") {
+        value = evaluateFormula(column.formula, context);
+      }
+
+      row[column.key] = value;
+      context[column.key] = value;
+
+      if (column.type === "number") {
+        totals[column.key] += Number(value || 0);
+      }
     });
+
+    outputRows.push(row);
   });
 
-  output.push({
-    "Beherbergungsidentifikationsnummer": "GESAMT",
-    "Strasse": "",
-    "SP1 Bruttoeinkünfte": totals.brutto,
-    "SP2 Reinigungskosten": totals.reinigung,
-    "SP3 Anpassungen": totals.anpassungen,
-    "SP4 Zwischensumme (BmGI Beherbergungssteuer)": totals.zwischensumme,
-    "SP5 Servicegebühren": totals.service,
-    "SP6 Auszahlung n. Abzügen SP 1 - SP3- SP5": totals.auszahlung,
-    "SP7 Beherbergungssteuer 5% von SP4": totals.steuer
+  const totalRow = {};
+  activeColumns.forEach((column) => {
+    if (column.key === "id") {
+      totalRow[column.key] = "GESAMT";
+    } else if (column.type === "number") {
+      totalRow[column.key] = totals[column.key] || 0;
+    } else {
+      totalRow[column.key] = "";
+    }
   });
 
-  return output;
+  outputRows.push(totalRow);
+
+  return { columns: activeColumns, rows: outputRows };
 }
 
 function formatNumber(value) {
@@ -356,26 +552,98 @@ function formatNumber(value) {
   });
 }
 
-function renderTable(rows) {
-  if (!rows.length) {
+function formatCurrency(value) {
+  if (typeof value !== "number" || Number.isNaN(value)) {
+    return "€ 0,00";
+  }
+  return value.toLocaleString("de-DE", {
+    style: "currency",
+    currency: "EUR",
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2
+  });
+}
+
+function renderTable(output) {
+  if (!output.rows.length) {
     tableHead.innerHTML = "";
     tableBody.innerHTML = "";
     return;
   }
 
-  const headers = Object.keys(rows[0]);
-  tableHead.innerHTML = `<tr>${headers.map((header) => `<th>${header}</th>`).join("")}</tr>`;
+  const widths = computeColumnWidths(output.columns);
+  const colGroup = `<colgroup>${widths
+    .map((width) => `<col style="width:${width}ch">`)
+    .join("")}</colgroup>`;
+  const existingColGroup = previewTable.querySelector("colgroup");
+  if (existingColGroup) {
+    existingColGroup.outerHTML = colGroup;
+  } else {
+    previewTable.insertAdjacentHTML("afterbegin", colGroup);
+  }
 
-  tableBody.innerHTML = rows
-    .map((row) => {
-      const cells = headers.map((header) => {
-        const value = row[header];
-        const display = typeof value === "number" ? formatNumber(value) : value;
-        return `<td>${display}</td>`;
+  const columnCount = output.columns.length;
+  const titleLine1 = state.header.titleLine1 || "";
+  const titleLine2 = state.header.titleLine2 || "";
+  const titleRows = [
+    `<tr><th colspan="${columnCount}" class="title-row">${titleLine1}</th></tr>`,
+    `<tr><th colspan="${columnCount}" class="title-row">${titleLine2}</th></tr>`
+  ];
+
+  const groupRow = state.header.showGroupRow
+    ? buildGroupHeaderRow(output.columns)
+    : "";
+
+  const headerRow = `<tr>${output.columns
+    .map((column) => `<th>${column.label}</th>`)
+    .join("")}</tr>`;
+
+  tableHead.innerHTML = `${titleRows.join("")}${groupRow}${headerRow}`;
+
+  tableBody.innerHTML = output.rows
+    .map((row, rowIndex) => {
+      const isTotal = rowIndex === output.rows.length - 1;
+      const cells = output.columns.map((column) => {
+        const value = row[column.key];
+        const display = column.type === "number" ? formatCurrency(value) : value;
+        const editable = !isTotal;
+        return (
+          `<td data-row-index="${rowIndex}" data-col-key="${column.key}" ` +
+          `contenteditable="${editable}">${display}</td>`
+        );
       });
       return `<tr>${cells.join("")}</tr>`;
     })
     .join("");
+}
+
+function computeColumnWidths(columns) {
+  return columns.map((column) => {
+    const label = column.label || "";
+    const base = Math.max(label.length, 6);
+    return Math.min(base + 2, 60);
+  });
+}
+
+function buildGroupHeaderRow(columns) {
+  const cells = [];
+  let index = 0;
+
+  while (index < columns.length) {
+    const label = columns[index].groupLabel || "";
+    let span = 1;
+    while (
+      index + span < columns.length &&
+      (columns[index + span].groupLabel || "") === label
+    ) {
+      span += 1;
+    }
+    const safeLabel = label || "";
+    cells.push(`<th colspan="${span}" class="group-row">${safeLabel}</th>`);
+    index += span;
+  }
+
+  return `<tr>${cells.join("")}</tr>`;
 }
 
 function escapeXml(value) {
@@ -387,45 +655,12 @@ function escapeXml(value) {
     .replace(/'/g, "&apos;");
 }
 
-function buildSpreadsheetXml(rows) {
-  if (!rows.length) {
-    return "";
-  }
-
-  const headers = Object.keys(rows[0]);
-  const headerCells = headers
-    .map((header) => `<Cell><Data ss:Type="String">${escapeXml(header)}</Data></Cell>`)
-    .join("");
-
-  const bodyRows = rows
-    .map((row) => {
-      const cells = headers.map((header) => {
-        const value = row[header];
-        if (typeof value === "number" && !Number.isNaN(value)) {
-          return `<Cell><Data ss:Type="Number">${value.toFixed(2)}</Data></Cell>`;
-        }
-        return `<Cell><Data ss:Type="String">${escapeXml(value)}</Data></Cell>`;
-      });
-      return `<Row>${cells.join("")}</Row>`;
-    })
-    .join("");
-
-  return (
-    `<?xml version="1.0"?>\n` +
-    `<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet"\n` +
-    ` xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">\n` +
-    `<Worksheet ss:Name="Auswertung">\n` +
-    `<Table>\n` +
-    `<Row>${headerCells}</Row>\n` +
-    `${bodyRows}\n` +
-    `</Table>\n` +
-    `</Worksheet>\n` +
-    `</Workbook>`
-  );
-}
-
-function buildXlsx(rows) {
-  const sheetXml = buildSheetXml(rows);
+function buildXlsx(output) {
+  const sheetData = buildSheetXml(output);
+  const sheetXml = sheetData.xml;
+  const stylesXml = buildStylesXml();
+  const tableXml = buildTableXml(output, sheetData.tableRange);
+  const sheetRelsXml = buildSheetRelsXml();
   const workbookXml =
     `<?xml version="1.0" encoding="UTF-8"?>\n` +
     `<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"\n` +
@@ -441,6 +676,9 @@ function buildXlsx(rows) {
     `<Relationship Id="rId1" ` +
     `Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" ` +
     `Target="worksheets/sheet1.xml"/>\n` +
+    `<Relationship Id="rId2" ` +
+    `Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" ` +
+    `Target="styles.xml"/>\n` +
     `</Relationships>`;
 
   const rootRelsXml =
@@ -458,8 +696,12 @@ function buildXlsx(rows) {
     `<Default Extension="xml" ContentType="application/xml"/>\n` +
     `<Override PartName="/xl/workbook.xml" ` +
     `ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>\n` +
+    `<Override PartName="/xl/styles.xml" ` +
+    `ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>\n` +
     `<Override PartName="/xl/worksheets/sheet1.xml" ` +
     `ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>\n` +
+    `<Override PartName="/xl/tables/table1.xml" ` +
+    `ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.table+xml"/>\n` +
     `</Types>`;
 
   const files = [
@@ -467,32 +709,116 @@ function buildXlsx(rows) {
     { name: "_rels/.rels", data: rootRelsXml },
     { name: "xl/workbook.xml", data: workbookXml },
     { name: "xl/_rels/workbook.xml.rels", data: relsXml },
-    { name: "xl/worksheets/sheet1.xml", data: sheetXml }
+    { name: "xl/styles.xml", data: stylesXml },
+    { name: "xl/worksheets/sheet1.xml", data: sheetXml },
+    { name: "xl/worksheets/_rels/sheet1.xml.rels", data: sheetRelsXml },
+    { name: "xl/tables/table1.xml", data: tableXml }
   ];
 
   return makeZip(files);
 }
 
-function buildSheetXml(rows) {
-  if (!rows.length) {
-    return "";
+function buildSheetXml(output) {
+  if (!output.rows.length) {
+    return { xml: "", tableRange: "A1:A1" };
   }
 
-  const headers = Object.keys(rows[0]);
-  const allRows = [headers, ...rows.map((row) => headers.map((key) => row[key]))];
+  const columnCount = output.columns.length;
+  const lastColumn = columnName(columnCount);
+  const titleLine1 = state.header.titleLine1 || "";
+  const titleLine2 = state.header.titleLine2 || "";
+  const showGroupRow = state.header.showGroupRow !== false;
 
-  const xmlRows = allRows
+  const rows = [];
+  const merges = [];
+
+  rows.push({
+    cells: [
+      {
+        value: titleLine1,
+        type: "string",
+        style: 2
+      }
+    ]
+  });
+  merges.push(`A1:${lastColumn}1`);
+
+  rows.push({
+    cells: [
+      {
+        value: titleLine2,
+        type: "string",
+        style: 2
+      }
+    ]
+  });
+  merges.push(`A2:${lastColumn}2`);
+
+  if (showGroupRow) {
+    const groupCells = [];
+    let colIndex = 0;
+    while (colIndex < output.columns.length) {
+      const label = output.columns[colIndex].groupLabel || "";
+      let span = 1;
+      while (
+        colIndex + span < output.columns.length &&
+        (output.columns[colIndex + span].groupLabel || "") === label
+      ) {
+        span += 1;
+      }
+      if (label) {
+        merges.push(`${columnName(colIndex + 1)}3:${columnName(colIndex + span)}3`);
+      }
+      for (let i = 0; i < span; i += 1) {
+        groupCells.push({
+          value: i === 0 ? label : "",
+          type: "string",
+          style: 1
+        });
+      }
+      colIndex += span;
+    }
+    rows.push({ cells: groupCells });
+  }
+
+  const headerRow = {
+    cells: output.columns.map((column) => ({
+      value: column.label,
+      type: "string",
+      style: 1
+    }))
+  };
+  rows.push(headerRow);
+
+  output.rows.forEach((row) => {
+    const cells = output.columns.map((column) => {
+      const value = row[column.key];
+      if (column.type === "number" && typeof value === "number" && !Number.isNaN(value)) {
+        return { value, type: "number", style: 3 };
+      }
+      return { value, type: "string", style: 0 };
+    });
+    rows.push({ cells });
+  });
+
+  const startRowIndex = showGroupRow ? 4 : 3;
+  const headerRowIndex = startRowIndex;
+  const lastRowIndex = headerRowIndex + output.rows.length;
+  const tableRange = `A${headerRowIndex}:${lastColumn}${lastRowIndex}`;
+
+  const xmlRows = rows
     .map((row, rowIndex) => {
       const rowNumber = rowIndex + 1;
-      const cells = row
-        .map((value, colIndex) => {
-          const cellRef = `${columnName(colIndex + 1)}${rowNumber}`;
-          if (typeof value === "number" && !Number.isNaN(value)) {
-            return `<c r="${cellRef}"><v>${value.toFixed(2)}</v></c>`;
+      const cells = row.cells
+        .map((cell, cellIndex) => {
+          const cellRef = `${columnName(cellIndex + 1)}${rowNumber}`;
+          const styleAttr = cell.style !== undefined ? ` s="${cell.style}"` : "";
+          if (cell.type === "number") {
+            return `<c r="${cellRef}"${styleAttr}><v>${Number(cell.value).toFixed(2)}</v></c>`;
           }
           return (
-            `<c r="${cellRef}" t="inlineStr">` +
-            `<is><t>${escapeXml(value)}</t></is></c>`
+            `<c r="${cellRef}" t="inlineStr"${styleAttr}>` +
+            `<is><t>${escapeXml(cell.value)}</t></is></c>`
           );
         })
         .join("");
@@ -500,13 +826,102 @@ function buildSheetXml(rows) {
     })
     .join("");
 
+  const widths = computeColumnWidths(output.columns);
+  const colsXml =
+    `<cols>` +
+    widths
+      .map(
+        (width, index) =>
+          `<col min="${index + 1}" max="${index + 1}" width="${width}" customWidth="1"/>`
+      )
+      .join("") +
+    `</cols>`;
+
+  const mergeXml =
+    merges.length > 0
+      ? `<mergeCells count="${merges.length}">` +
+        merges.map((ref) => `<mergeCell ref="${ref}"/>`).join("") +
+        `</mergeCells>`
+      : "";
+
+  const tablePartsXml =
+    `<tableParts count="1"><tablePart r:id="rId1"/></tableParts>`;
+
+  return {
+    xml:
+      `<?xml version="1.0" encoding="UTF-8"?>\n` +
+      `<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"\n` +
+      ` xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">\n` +
+      `${colsXml}\n` +
+      `<sheetData>\n` +
+      `${xmlRows}\n` +
+      `</sheetData>\n` +
+      `${mergeXml}\n` +
+      `${tablePartsXml}\n` +
+      `</worksheet>`,
+    tableRange
+  };
+}
+
+function buildStylesXml() {
   return (
     `<?xml version="1.0" encoding="UTF-8"?>\n` +
-    `<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">\n` +
-    `<sheetData>\n` +
-    `${xmlRows}\n` +
-    `</sheetData>\n` +
-    `</worksheet>`
+    `<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">\n` +
+    `<numFmts count="1">\n` +
+    `<numFmt numFmtId="164" formatCode="[$€-de-DE] #,##0.00"/>\n` +
+    `</numFmts>\n` +
+    `<fonts count="3">\n` +
+    `<font><sz val="11"/><color theme="1"/><name val="Calibri"/></font>\n` +
+    `<font><b/><sz val="11"/><color theme="1"/><name val="Calibri"/></font>\n` +
+    `<font><b/><sz val="22"/><color theme="1"/><name val="Calibri"/></font>\n` +
+    `</fonts>\n` +
+    `<fills count="2">\n` +
+    `<fill><patternFill patternType="none"/></fill>\n` +
+    `<fill><patternFill patternType="gray125"/></fill>\n` +
+    `</fills>\n` +
+    `<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>\n` +
+    `<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>\n` +
+    `<cellXfs count="4">\n` +
+    `<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>\n` +
+    `<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1">` +
+    `<alignment horizontal="center" vertical="center"/></xf>\n` +
+    `<xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1">` +
+    `<alignment horizontal="center" vertical="center"/></xf>\n` +
+    `<xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>\n` +
+    `</cellXfs>\n` +
+    `</styleSheet>`
+  );
+}
+
+function buildTableXml(output, tableRange) {
+  const columnsXml = output.columns
+    .map(
+      (column, index) =>
+        `<tableColumn id="${index + 1}" name="${escapeXml(column.label)}"/>`
+    )
+    .join("");
+
+  return (
+    `<?xml version="1.0" encoding="UTF-8"?>\n` +
+    `<table xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" ` +
+    `id="1" name="Auswertung" displayName="Auswertung" ref="${tableRange}" ` +
+    `headerRowCount="1" totalsRowCount="0">\n` +
+    `<autoFilter ref="${tableRange}"/>\n` +
+    `<tableColumns count="${output.columns.length}">${columnsXml}</tableColumns>\n` +
+    `<tableStyleInfo name="TableStyleMedium9" showFirstColumn="0" ` +
+    `showLastColumn="0" showRowStripes="1" showColumnStripes="0"/>\n` +
+    `</table>`
+  );
+}
+
+function buildSheetRelsXml() {
+  return (
+    `<?xml version="1.0" encoding="UTF-8"?>\n` +
+    `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">\n` +
+    `<Relationship Id="rId1" ` +
+    `Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/table" ` +
+    `Target="../tables/table1.xml"/>\n` +
+    `</Relationships>`
   );
 }
 
@@ -640,8 +1055,8 @@ function concatArrays(arrays) {
   return result;
 }
 
-function downloadExcel(rows) {
-  const xlsxData = buildXlsx(rows);
+function downloadExcel(output) {
+  const xlsxData = buildXlsx(output);
   const blob = new Blob([xlsxData], {
     type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
   });
@@ -661,10 +1076,20 @@ function clearList(container) {
   }
 }
 
+function createDragHandle() {
+  const handle = document.createElement("span");
+  handle.className = "drag-handle";
+  handle.textContent = "::";
+  handle.setAttribute("draggable", "true");
+  return handle;
+}
+
 function createRuleRow(rule) {
   const row = document.createElement("div");
   row.className = "list-row";
+  row.dataset.type = "rule";
 
+  const handle = createDragHandle();
   const matchInput = document.createElement("input");
   matchInput.type = "text";
   matchInput.placeholder = "Text im Inserat";
@@ -682,6 +1107,7 @@ function createRuleRow(rule) {
     row.remove();
   });
 
+  row.appendChild(handle);
   row.appendChild(matchInput);
   row.appendChild(idInput);
   row.appendChild(removeBtn);
@@ -692,7 +1118,9 @@ function createRuleRow(rule) {
 function createStreetRow(entry) {
   const row = document.createElement("div");
   row.className = "list-row";
+  row.dataset.type = "street";
 
+  const handle = createDragHandle();
   const idInput = document.createElement("input");
   idInput.type = "text";
   idInput.placeholder = "Beherbergungs-ID";
@@ -710,6 +1138,7 @@ function createStreetRow(entry) {
     row.remove();
   });
 
+  row.appendChild(handle);
   row.appendChild(idInput);
   row.appendChild(streetInput);
   row.appendChild(removeBtn);
@@ -717,9 +1146,147 @@ function createStreetRow(entry) {
   return row;
 }
 
+function createColumnRow(column) {
+  const row = document.createElement("div");
+  row.className = "list-row columns";
+  row.dataset.key = column.key;
+  row.dataset.type = column.type;
+
+  const handle = createDragHandle();
+
+  const keyInput = document.createElement("input");
+  keyInput.type = "text";
+  keyInput.placeholder = "key";
+  keyInput.value = column.key || "";
+  keyInput.className = "col-key";
+  keyInput.addEventListener("input", () => {
+    row.dataset.key = keyInput.value.trim();
+  });
+
+  const labelInput = document.createElement("input");
+  labelInput.type = "text";
+  labelInput.placeholder = "Spaltenname";
+  labelInput.value = column.label || column.key;
+  labelInput.className = "col-label";
+
+  const groupInput = document.createElement("input");
+  groupInput.type = "text";
+  groupInput.placeholder = "Gruppenlabel";
+  groupInput.value = column.groupLabel || "";
+  groupInput.className = "col-group";
+
+  const formulaInput = document.createElement("input");
+  formulaInput.type = "text";
+  formulaInput.placeholder = column.type === "number" ? "Formel" : "Kein Formelwert";
+  formulaInput.value = column.formula || "";
+  formulaInput.className = "col-formula";
+  if (column.type !== "number") {
+    formulaInput.disabled = true;
+  }
+
+  const typeSelect = document.createElement("select");
+  typeSelect.className = "col-type";
+  [
+    { value: "number", label: "Zahl" },
+    { value: "text", label: "Text" }
+  ].forEach((option) => {
+    const item = document.createElement("option");
+    item.value = option.value;
+    item.textContent = option.label;
+    if (option.value === column.type) {
+      item.selected = true;
+    }
+    typeSelect.appendChild(item);
+  });
+  typeSelect.addEventListener("change", () => {
+    row.dataset.type = typeSelect.value;
+    if (typeSelect.value === "number") {
+      formulaInput.disabled = false;
+    } else {
+      formulaInput.disabled = true;
+      formulaInput.value = "";
+    }
+  });
+
+  const toggle = document.createElement("label");
+  toggle.className = "toggle";
+  const checkbox = document.createElement("input");
+  checkbox.type = "checkbox";
+  checkbox.className = "col-enabled";
+  checkbox.checked = column.enabled !== false;
+  const toggleText = document.createElement("span");
+  toggleText.textContent = "Anzeigen";
+  toggle.appendChild(checkbox);
+  toggle.appendChild(toggleText);
+
+  const removeBtn = document.createElement("button");
+  removeBtn.type = "button";
+  removeBtn.className = "remove-btn";
+  removeBtn.textContent = "Entfernen";
+  removeBtn.addEventListener("click", () => {
+    row.remove();
+  });
+
+  row.appendChild(handle);
+  row.appendChild(keyInput);
+  row.appendChild(labelInput);
+  row.appendChild(groupInput);
+  row.appendChild(formulaInput);
+  row.appendChild(typeSelect);
+  row.appendChild(toggle);
+  row.appendChild(removeBtn);
+
+  return row;
+}
+
+function enableDragList(container) {
+  let dragging = null;
+
+  container.addEventListener("dragstart", (event) => {
+    const handle = event.target.closest(".drag-handle");
+    if (!handle) {
+      event.preventDefault();
+      return;
+    }
+    const row = handle.closest(".list-row");
+    if (!row) {
+      return;
+    }
+    dragging = row;
+    row.classList.add("dragging");
+    event.dataTransfer.effectAllowed = "move";
+  });
+
+  container.addEventListener("dragover", (event) => {
+    event.preventDefault();
+    if (!dragging) {
+      return;
+    }
+    const target = event.target.closest(".list-row");
+    if (!target || target === dragging) {
+      return;
+    }
+    const rect = target.getBoundingClientRect();
+    const after = event.clientY - rect.top > rect.height / 2;
+    container.insertBefore(dragging, after ? target.nextSibling : target);
+  });
+
+  container.addEventListener("dragend", () => {
+    if (dragging) {
+      dragging.classList.remove("dragging");
+    }
+    dragging = null;
+  });
+}
+
 function renderOverlay() {
   clearList(ruleList);
   clearList(streetList);
+  clearList(columnList);
+
+  titleLine1Input.value = state.header.titleLine1 || "";
+  titleLine2Input.value = state.header.titleLine2 || "";
+  groupRowToggle.checked = state.header.showGroupRow !== false;
 
   state.mappings.rules.forEach((rule) => {
     ruleList.appendChild(createRuleRow(rule));
@@ -732,6 +1299,10 @@ function renderOverlay() {
 
   streetEntries.forEach((entry) => {
     streetList.appendChild(createStreetRow(entry));
+  });
+
+  state.columns.forEach((column) => {
+    columnList.appendChild(createColumnRow(column));
   });
 }
 
@@ -749,6 +1320,7 @@ function closeOverlay() {
 function collectOverlayMappings() {
   const rules = [];
   const streets = {};
+  const columns = [];
 
   Array.from(ruleList.children).forEach((row) => {
     const inputs = row.querySelectorAll("input");
@@ -768,7 +1340,107 @@ function collectOverlayMappings() {
     }
   });
 
-  return { rules, streets };
+  Array.from(columnList.children).forEach((row) => {
+    const key = row.querySelector(".col-key").value.trim();
+    const type = row.querySelector(".col-type").value;
+    const label = row.querySelector(".col-label").value.trim() || key;
+    const groupLabel = row.querySelector(".col-group").value.trim();
+    const formulaInput = row.querySelector(".col-formula");
+    const enabled = row.querySelector(".col-enabled").checked;
+    columns.push({
+      key,
+      type,
+      label,
+      groupLabel,
+      formula: formulaInput ? formulaInput.value.trim() : "",
+      enabled
+    });
+  });
+
+  return {
+    rules,
+    streets,
+    columns,
+    header: {
+      titleLine1: titleLine1Input.value.trim(),
+      titleLine2: titleLine2Input.value.trim(),
+      showGroupRow: groupRowToggle.checked
+    }
+  };
+}
+
+function validateColumns(columns) {
+  const enabled = columns.filter((column) => column.enabled !== false);
+  if (!enabled.length) {
+    throw new Error("Bitte mindestens eine Spalte aktivieren.");
+  }
+  const seenKeys = new Set();
+  const context = {
+    brutto: 1,
+    reinigung: 1,
+    anpassungen: 1,
+    service: 1
+  };
+  columns.forEach((column) => {
+    if (!column.key) {
+      throw new Error("Jede Spalte braucht einen eindeutigen key.");
+    }
+    if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(column.key)) {
+      throw new Error(`Ungueltiger key: ${column.key}`);
+    }
+    if (seenKeys.has(column.key)) {
+      throw new Error(`Key doppelt vorhanden: ${column.key}`);
+    }
+    seenKeys.add(column.key);
+    if (column.type === "number" && column.enabled !== false && column.formula) {
+      const tempContext = { ...context };
+      columns.forEach((col) => {
+        if (col.key && !(col.key in tempContext)) {
+          tempContext[col.key] = 1;
+        }
+      });
+      evaluateFormula(column.formula, tempContext);
+    }
+  });
+}
+
+function updateTotals(output) {
+  if (!output.rows.length) {
+    return;
+  }
+  const totalIndex = output.rows.length - 1;
+  const totals = {};
+  output.columns.forEach((column) => {
+    if (column.type === "number") {
+      totals[column.key] = 0;
+    }
+  });
+
+  output.rows.slice(0, totalIndex).forEach((row) => {
+    output.columns.forEach((column) => {
+      if (column.type === "number") {
+        totals[column.key] += Number(row[column.key] || 0);
+      }
+    });
+  });
+
+  output.columns.forEach((column) => {
+    if (column.key === "id") {
+      output.rows[totalIndex][column.key] = "GESAMT";
+    } else if (column.type === "number") {
+      output.rows[totalIndex][column.key] = totals[column.key] || 0;
+    } else {
+      output.rows[totalIndex][column.key] = "";
+    }
+  });
+}
+
+function nextCustomKey(existingKeys) {
+  let index = 1;
+  while (existingKeys.has(`custom_${index}`)) {
+    index += 1;
+  }
+  return `custom_${index}`;
 }
 
 previewBtn.addEventListener("click", () => {
@@ -779,15 +1451,27 @@ previewBtn.addEventListener("click", () => {
 
   const file = csvInput.files[0];
   const reader = new FileReader();
+  setProgress(0);
+  reader.onprogress = (event) => {
+    if (event.lengthComputable) {
+      setProgress(Math.round((event.loaded / event.total) * 100));
+    }
+  };
   reader.onload = () => {
     try {
       const parsed = parseCsv(reader.result);
       const standardized = standardizeRows(parsed.rows, parsed.headers);
       state.rows = standardized;
-      state.output = buildOutput(standardized, state.mappings.rules, state.mappings.streets);
+      state.output = buildOutput(
+        standardized,
+        state.mappings.rules,
+        state.mappings.streets,
+        state.columns
+      );
       renderTable(state.output);
-      downloadBtn.disabled = state.output.length === 0;
-      setStatus(`Fertig. ${state.output.length} Zeilen erzeugt.`);
+      downloadBtn.disabled = state.output.rows.length === 0;
+      setProgress(100);
+      setStatus(`Fertig. ${state.output.rows.length} Zeilen erzeugt.`);
     } catch (error) {
       setStatus(`Fehler beim Verarbeiten: ${error.message}`);
     }
@@ -800,12 +1484,40 @@ previewBtn.addEventListener("click", () => {
 });
 
 downloadBtn.addEventListener("click", () => {
-  if (!state.output.length) {
+  if (!state.output.rows.length) {
     setStatus("Bitte zuerst eine Vorschau erzeugen.");
     return;
   }
   downloadExcel(state.output);
 });
+
+tableBody.addEventListener(
+  "blur",
+  (event) => {
+    const cell = event.target.closest("td");
+    if (!cell || cell.getAttribute("contenteditable") !== "true") {
+      return;
+    }
+    const rowIndex = Number(cell.dataset.rowIndex);
+    const key = cell.dataset.colKey;
+    if (!Number.isFinite(rowIndex) || !key) {
+      return;
+    }
+    if (rowIndex >= state.output.rows.length - 1) {
+      return;
+    }
+    const column = state.output.columns.find((col) => col.key === key);
+    if (!column) {
+      return;
+    }
+    const raw = cell.textContent.trim();
+    const value = column.type === "number" ? parseCurrency(raw) : raw;
+    state.output.rows[rowIndex][key] = value;
+    updateTotals(state.output);
+    renderTable(state.output);
+  },
+  true
+);
 
 openMappingBtn.addEventListener("click", () => {
   openOverlay();
@@ -820,15 +1532,22 @@ cancelMappingBtn.addEventListener("click", () => {
 });
 
 saveMappingBtn.addEventListener("click", () => {
-  const updated = collectOverlayMappings();
-  if (!updated.rules.length) {
-    setStatus("Bitte mindestens eine Regel speichern.");
-    return;
+  try {
+    const updated = collectOverlayMappings();
+    if (!updated.rules.length) {
+      setStatus("Bitte mindestens eine Regel speichern.");
+      return;
+    }
+    validateColumns(updated.columns);
+    state.mappings = { rules: updated.rules, streets: updated.streets };
+    state.columns = sanitizeColumns(updated.columns);
+    state.header = { ...defaultHeaderConfig, ...updated.header };
+    saveStoredMappings();
+    setStatus("Konfiguration gespeichert.");
+    closeOverlay();
+  } catch (error) {
+    setStatus(`Fehler: ${error.message}`);
   }
-  state.mappings = updated;
-  saveStoredMappings();
-  setStatus("Mapping gespeichert.");
-  closeOverlay();
 });
 
 addRuleBtn.addEventListener("click", () => {
@@ -839,13 +1558,32 @@ addStreetBtn.addEventListener("click", () => {
   streetList.appendChild(createStreetRow({ id: "", street: "" }));
 });
 
+addColumnBtn.addEventListener("click", () => {
+  const existingKeys = new Set(
+    Array.from(columnList.children).map((row) => row.dataset.key).filter(Boolean)
+  );
+  const key = nextCustomKey(existingKeys);
+  columnList.appendChild(
+    createColumnRow({
+      key,
+      label: "Neue Spalte",
+      groupLabel: "",
+      type: "number",
+      formula: "0",
+      enabled: true
+    })
+  );
+});
+
 resetMappingBtn.addEventListener("click", () => {
   state.mappings = {
     rules: defaultMappingRules.map((rule) => ({ ...rule })),
     streets: { ...defaultStreetMap }
   };
+  state.columns = defaultColumns.map((column) => ({ ...column }));
+  state.header = { ...defaultHeaderConfig };
   saveStoredMappings();
-  setStatus("Mapping zurueckgesetzt.");
+  setStatus("Konfiguration zurueckgesetzt.");
 });
 
 mappingOverlay.addEventListener("click", (event) => {
@@ -853,5 +1591,42 @@ mappingOverlay.addEventListener("click", (event) => {
     closeOverlay();
   }
 });
+
+dropZone.addEventListener("click", () => {
+  csvInput.click();
+});
+
+dropZone.addEventListener("dragover", (event) => {
+  event.preventDefault();
+  dropZone.classList.add("drag");
+});
+
+dropZone.addEventListener("dragleave", () => {
+  dropZone.classList.remove("drag");
+});
+
+dropZone.addEventListener("drop", (event) => {
+  event.preventDefault();
+  dropZone.classList.remove("drag");
+  const file = event.dataTransfer.files[0];
+  if (file) {
+    setFile(file);
+  }
+});
+
+csvInput.addEventListener("change", () => {
+  const file = csvInput.files[0];
+  updateFileName(file);
+  setProgress(0);
+});
+
+pickFileBtn.addEventListener("click", (event) => {
+  event.stopPropagation();
+  csvInput.click();
+});
+
+enableDragList(ruleList);
+enableDragList(streetList);
+enableDragList(columnList);
 
 loadStoredMappings();
